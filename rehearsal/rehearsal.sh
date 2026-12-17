@@ -423,9 +423,13 @@ done
 commit=$(tip "$server" dev-3.0)
 is "seb-server got its version as <branch>-<sha>" \
   "$(label "$(internal_image "$server"):dev-3.0" rehearsal.version)" "dev-3.0-${commit:0:7}"
-is "the image is a plain one, not an index" \
-  "$(docker buildx imagetools inspect "$(internal_image "$gui"):dev-3.0" --format '{{.Manifest.MediaType}}')" \
-  "application/vnd.oci.image.manifest.v1+json"
+# A plain image is one manifest: the OCI type, or Docker's own where the docker daemon still has
+# its classic image store. An index (…image.index…, …manifest.list…) would be the other thing.
+kind=$(docker buildx imagetools inspect "$(internal_image "$gui"):dev-3.0" --format '{{.Manifest.MediaType}}')
+case $kind in
+  application/vnd.oci.image.manifest.v1+json | application/vnd.docker.distribution.manifest.v2+json) kind="$kind: plain" ;;
+esac
+is "the image is a plain one, not an index" "${kind##*: }" "plain"
 
 # -------------------------------------------------------------------------------------
 title "2. A green night moves all three, a red one none"
