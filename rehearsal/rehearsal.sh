@@ -77,6 +77,11 @@ cleanup() {
     echo "Kept: the registry $registry (docker rm --force $container) and $work"
   else
     "$REHEARSAL_DOCKER" rm --force "$container" >/dev/null 2>&1 || true
+    # Where the docker daemon keeps what it builds under the name it was pushed as (Docker
+    # Desktop does), the stand-in images are in the local image list too.
+    "$REHEARSAL_DOCKER" image ls --format '{{.Repository}}:{{.Tag}}' 2>/dev/null |
+      grep "^$registry/" | grep -v ':<none>$' |
+      xargs "$REHEARSAL_DOCKER" image rm >/dev/null 2>&1 || true
     rm -rf "$work"
   fi
 }
