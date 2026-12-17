@@ -13,10 +13,10 @@ run on GitHub yet. Rows marked **placeholder** wait for the e2e server.
 
 ## What's where
 
-| Repo                          | Has                                                                                                    |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------ |
-| this one                      | the shared build and `allowed-source`, the nightly e2e, the four buttons, the scripts, the rulesets     |
-| each of the three app repos   | its own PR checks (`pr.yml`, one required job `checks`), and two callers of a few lines: `image.yml` and `allowed-source.yml` |
+| Repo                        | Has                                                                                                                           |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| this one                    | the shared build and `allowed-source`, the nightly e2e, the four buttons, the scripts, the rulesets                           |
+| each of the three app repos | its own PR checks (`pr.yml`, one required job `checks`), and two callers of a few lines: `image.yml` and `allowed-source.yml` |
 
 The callers name this repo and `@main`, so a change merged here reaches all three repos and both
 lines at once. That's why this repo exists: copies would have to stay byte-identical in
@@ -24,16 +24,16 @@ lines at once. That's why this repo exists: copies would have to stay byte-ident
 
 ## Workflows
 
-| File                             | Runs on                                    | Does                                                                                                                                   |
-| -------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `workflows/build.yml`            | called by an app repo's `image.yml` on a push to `development` or `dev-x.y` | Builds that repo's `Dockerfile`, pushes `ghcr…/<repo>:<branch>`; deletes old untagged versions. With `scan: true` (the GUI) the Shai-Hulud scan runs first |
-| `workflows/allowed-source.yml`   | called by an app repo's `allowed-source.yml` on every PR | Required check: which branch may be merged into which                                                                    |
-| `workflows/nightly-e2e.yml`      | every night at 01:23 UTC, and by hand      | One line after the other: pin the three images, test them, note the result; if green, move the three `<line>-tested` to them           |
-| `workflows/release-latest.yml`   | button                                     | Give the three `dev-x.y-tested` one version `vX.Y.Z` (their own or the next free one), publish them, move `vX.Y-latest` there; git tag `vX.Y.Z` in the three repos |
-| `workflows/release-stable.yml`   | button                                     | The same, but moves `vX.Y-stable` and `vX.Y-latest`; git tags `vX.Y.Z` and `vX.Y-stable`                                               |
-| `workflows/dev-images.yml`       | button                                     | Build one branch per repo, push the three to Docker Hub as `dev-testing` (or the name typed in). No git tag, no version                |
-| `workflows/new-release-line.yml` | button                                     | Create `dev-x.y` from `development` in the three repos                                                                                 |
-| `workflows/pr.yml`               | PRs into `main` of this repo               | Required check `checks`: shellcheck, actionlint and the rehearsal                                                                      |
+| File                             | Runs on                                                                     | Does                                                                                                                                                               |
+| -------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `workflows/build.yml`            | called by an app repo's `image.yml` on a push to `development` or `dev-x.y` | Builds that repo's `Dockerfile`, pushes `ghcr…/<repo>:<branch>`; deletes old untagged versions. With `scan: true` (the GUI) the Shai-Hulud scan runs first         |
+| `workflows/allowed-source.yml`   | called by an app repo's `allowed-source.yml` on every PR                    | Required check: which branch may be merged into which                                                                                                              |
+| `workflows/nightly-e2e.yml`      | every night at 01:23 UTC, and by hand                                       | One line after the other: pin the three images, test them, note the result; if green, move the three `<line>-tested` to them                                       |
+| `workflows/release-latest.yml`   | button                                                                      | Give the three `dev-x.y-tested` one version `vX.Y.Z` (their own or the next free one), publish them, move `vX.Y-latest` there; git tag `vX.Y.Z` in the three repos |
+| `workflows/release-stable.yml`   | button                                                                      | The same, but moves `vX.Y-stable` and `vX.Y-latest`; git tags `vX.Y.Z` and `vX.Y-stable`                                                                           |
+| `workflows/dev-images.yml`       | button                                                                      | Build one branch per repo, push the three to Docker Hub as `dev-testing` (or the name typed in). No git tag, no version                                            |
+| `workflows/new-release-line.yml` | button                                                                      | Create `dev-x.y` from `development` in the three repos                                                                                                             |
+| `workflows/pr.yml`               | PRs into `main` of this repo                                                | Required check `checks`: shellcheck, actionlint and the rehearsal                                                                                                  |
 
 The buttons are under Actions in this repo. They always run from `main`; the release line is
 typed in.
@@ -44,19 +44,19 @@ Builds and tested builds are private, on ghcr. Releases are public, on Docker Hu
 servers and the institutions pull them from. Dev images are on Docker Hub too, so a test server
 outside the pipeline can pull them without a ghcr login.
 
-|                | seb-server-gui                            | seb-server                            | seb-screen-proctoring-server                            |
-| -------------- | ----------------------------------------- | ------------------------------------- | ------------------------------------------------------- |
-| ghcr, private  | `ghcr.io/safeexambrowser/seb-server-gui`  | `ghcr.io/safeexambrowser/seb-server`  | `ghcr.io/safeexambrowser/seb-screen-proctoring-server`  |
-| Docker Hub     | `sebadmin/seb-server-gui`                 | `sebadmin/seb-server`                 | `sebadmin/seb-sps`                                      |
+|               | seb-server-gui                           | seb-server                           | seb-screen-proctoring-server                           |
+| ------------- | ---------------------------------------- | ------------------------------------ | ------------------------------------------------------ |
+| ghcr, private | `ghcr.io/safeexambrowser/seb-server-gui` | `ghcr.io/safeexambrowser/seb-server` | `ghcr.io/safeexambrowser/seb-screen-proctoring-server` |
+| Docker Hub    | `sebadmin/seb-server-gui`                | `sebadmin/seb-server`                | `sebadmin/seb-sps`                                     |
 
-| Name                                   | Where      | Moved by                                                             | Used by                                                                         |
-| -------------------------------------- | ---------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `development`, `dev-x.y`               | ghcr       | every push to that repo's branch (`build.yml`), each image on its own | nightly e2e                                                                     |
-| `development-tested`, `dev-x.y-tested` | ghcr       | a green nightly e2e, all three together                              | the release buttons                                                             |
-| `vX.Y.Z`                               | Docker Hub | the button that gives the three their version; never moves           | prod, institutions pinning a version                                            |
-| `vX.Y-stable`                          | Docker Hub | Release stable, all three                                            | institutions following the newest stable release                                |
-| `vX.Y-latest`                          | Docker Hub | Release latest and Release stable, all three                         | institutions following the newest release (uat may not have signed it off yet)  |
-| `dev-testing` or a name typed in       | Docker Hub | Release dev images, rebuilt from source; every run replaces the three | test servers outside the pipeline; not tested, not a release                    |
+| Name                                   | Where      | Moved by                                                              | Used by                                                                        |
+| -------------------------------------- | ---------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `development`, `dev-x.y`               | ghcr       | every push to that repo's branch (`build.yml`), each image on its own | nightly e2e                                                                    |
+| `development-tested`, `dev-x.y-tested` | ghcr       | a green nightly e2e, all three together                               | the release buttons                                                            |
+| `vX.Y.Z`                               | Docker Hub | the button that gives the three their version; never moves            | prod, institutions pinning a version                                           |
+| `vX.Y-stable`                          | Docker Hub | Release stable, all three                                             | institutions following the newest stable release                               |
+| `vX.Y-latest`                          | Docker Hub | Release latest and Release stable, all three                          | institutions following the newest release (uat may not have signed it off yet) |
+| `dev-testing` or a name typed in       | Docker Hub | Release dev images, rebuilt from source; every run replaces the three | test servers outside the pipeline; not tested, not a release                   |
 
 There's deliberately no plain `latest`, so pulling without a tag never gets a dev image. Which
 server runs which name isn't decided here.
@@ -241,11 +241,11 @@ What the pipeline has to remember is in small JSON files on the branch `data` of
 the scripts write there, as the release App (`rulesets/pipeline/data.json`). Each note is one
 commit, so `git log origin/data` is the history.
 
-| File                          | Says                                                                            | Written by      |
-| ----------------------------- | ------------------------------------------------------------------------------- | --------------- |
-| `nightly/<line>/<key>.json`   | these three images ran together in the nightly e2e, and went `green` or `red`   | nightly e2e     |
-| `versions/<version>.json`     | this version belongs to these three images (the claim)                          | release buttons |
-| `rehearsal/versions/…`        | the same, for a rehearsal                                                       | release buttons |
+| File                        | Says                                                                          | Written by      |
+| --------------------------- | ----------------------------------------------------------------------------- | --------------- |
+| `nightly/<line>/<key>.json` | these three images ran together in the nightly e2e, and went `green` or `red` | nightly e2e     |
+| `versions/<version>.json`   | this version belongs to these three images (the claim)                        | release buttons |
+| `rehearsal/versions/…`      | the same, for a rehearsal                                                     | release buttons |
 
 `<key>` is the start of the three digests, in the order GUI, seb-server, sps. To let the nightly
 test three again that it wrongly noted as green, delete their note by hand (needs the ruleset
@@ -294,10 +294,10 @@ ghcr's and Docker Hub's access rules, the rulesets, and the nightly's test step.
 
 These wait for the e2e server. Each has one switch, so nothing else needs to change.
 
-| What                         | Needs                                                                                                     | Switch                          |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| `scripts/e2e-on-server.sh`   | how a job gets three exact digests onto the e2e server, fresh data for each line's run, the full suite     | repo variable `E2E_MODE=server` |
-| Where the nightly e2e runs   | GitHub-hosted if the e2e server is reachable, else our own runner inside ETH                              | `runs-on` in `nightly-e2e.yml`  |
+| What                       | Needs                                                                                                  | Switch                          |
+| -------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------- |
+| `scripts/e2e-on-server.sh` | how a job gets three exact digests onto the e2e server, fresh data for each line's run, the full suite | repo variable `E2E_MODE=server` |
+| Where the nightly e2e runs | GitHub-hosted if the e2e server is reachable, else our own runner inside ETH                           | `runs-on` in `nightly-e2e.yml`  |
 
 Until `E2E_MODE=server`, "tested" means: the GUI image of the three passed the mocked suite. With
 the server it means: the three ran together on the e2e server, on fresh data, and the GUI's full
@@ -305,16 +305,16 @@ suite, taken from the GUI commit of those three, passed.
 
 ## What this repo needs on GitHub
 
-| What                                                           | Where                                                      | For                                         |
-| -------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------- |
-| This repo is public                                            |                                                            | a public repo can only call reusable workflows from a public one |
-| The release App, installed on the four repos                   | org settings › GitHub Apps                                 | git tags, new lines, the notes              |
-| Variable `RELEASE_APP_CLIENT_ID`, secret `RELEASE_APP_PRIVATE_KEY` | this repo › Settings › Secrets and variables › Actions | the nightly and the buttons                 |
-| Secrets `DOCKERHUB_ADMIN_USERNAME`, `DOCKERHUB_ADMIN_TOKEN`    | the same                                                   | publishing to `sebadmin/…`                  |
-| Variable `PUBLIC_NAMESPACE`, secrets `REHEARSAL_REGISTRY_*`    | the same                                                   | only while rehearsing                       |
-| Variable `E2E_MODE`                                            | the same                                                   | only once the e2e server is linked          |
-| This repo under "Manage Actions access", role Write            | each of the three ghcr packages › Package settings         | the nightly moves `-tested`, the buttons read |
-| The rulesets                                                   | `scripts/apply-rulesets.sh`                                | see `rulesets/README.md`                    |
+| What                                                               | Where                                                  | For                                                              |
+| ------------------------------------------------------------------ | ------------------------------------------------------ | ---------------------------------------------------------------- |
+| This repo is public                                                |                                                        | a public repo can only call reusable workflows from a public one |
+| The release App, installed on the four repos                       | org settings › GitHub Apps                             | git tags, new lines, the notes                                   |
+| Variable `RELEASE_APP_CLIENT_ID`, secret `RELEASE_APP_PRIVATE_KEY` | this repo › Settings › Secrets and variables › Actions | the nightly and the buttons                                      |
+| Secrets `DOCKERHUB_ADMIN_USERNAME`, `DOCKERHUB_ADMIN_TOKEN`        | the same                                               | publishing to `sebadmin/…`                                       |
+| Variable `PUBLIC_NAMESPACE`, secrets `REHEARSAL_REGISTRY_*`        | the same                                               | only while rehearsing                                            |
+| Variable `E2E_MODE`                                                | the same                                               | only once the e2e server is linked                               |
+| This repo under "Manage Actions access", role Write                | each of the three ghcr packages › Package settings     | the nightly moves `-tested`, the buttons read                    |
+| The rulesets                                                       | `scripts/apply-rulesets.sh`                            | see `rulesets/README.md`                                         |
 
 Scheduled workflows of a public repo are switched off by GitHub after 60 days without activity in
 the repo. If the nightly stopped coming: Actions › Nightly e2e › Enable workflow.

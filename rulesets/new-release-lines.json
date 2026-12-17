@@ -12,7 +12,5 @@
   "conditions": {
     "ref_name": { "include": ["refs/heads/dev-[0-9]*"], "exclude": [] }
   },
-  "rules": [
-    { "type": "creation" }
-  ]
+  "rules": [{ "type": "creation" }]
 }

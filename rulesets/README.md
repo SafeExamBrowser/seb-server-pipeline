@@ -15,13 +15,13 @@ its name, never deletes one, and reports rulesets on GitHub that have no file he
 
 ## The three app repos (the same files for all three)
 
-| File                     | Branches or tags                      | Rules                                                              | Bypass          |
-| ------------------------ | ------------------------------------- | ------------------------------------------------------------------ | --------------- |
-| `development.json`       | `development`                         | PR, required check `checks`                                        | nobody          |
-| `release-lines.json`     | `dev-[0-9]*` (e.g. `dev-3.0`)         | PR, required checks `checks` and `allowed-source / allowed-source` | nobody          |
-| `main.json`              | `main` and `master`                   | PR, required check `allowed-source / allowed-source`               | nobody          |
-| `new-release-lines.json` | `dev-[0-9]*`                          | creating one is restricted                                         | the release App |
-| `tags.json`              | every tag                             | creating, moving and deleting is restricted                        | the release App |
+| File                     | Branches or tags              | Rules                                                              | Bypass          |
+| ------------------------ | ----------------------------- | ------------------------------------------------------------------ | --------------- |
+| `development.json`       | `development`                 | PR, required check `checks`                                        | nobody          |
+| `release-lines.json`     | `dev-[0-9]*` (e.g. `dev-3.0`) | PR, required checks `checks` and `allowed-source / allowed-source` | nobody          |
+| `main.json`              | `main` and `master`           | PR, required check `allowed-source / allowed-source`               | nobody          |
+| `new-release-lines.json` | `dev-[0-9]*`                  | creating one is restricted                                         | the release App |
+| `tags.json`              | every tag                     | creating, moving and deleting is restricted                        | the release App |
 
 The first three: PR required, merge commits only, no force push, no deletion, conversations
 resolved, empty bypass list.
@@ -38,10 +38,10 @@ gets no bypass of the PR and check rules on those branches (`release-lines.json`
 
 ## This repo (`pipeline/`)
 
-| File        | Branch | Rules                                                  | Bypass          |
-| ----------- | ------ | ------------------------------------------------------ | --------------- |
-| `main.json` | `main` | PR, required check `checks` (the rehearsal)            | nobody          |
-| `data.json` | `data` | creating, pushing to and deleting it is restricted     | the release App |
+| File        | Branch | Rules                                              | Bypass          |
+| ----------- | ------ | -------------------------------------------------- | --------------- |
+| `main.json` | `main` | PR, required check `checks` (the rehearsal)        | nobody          |
+| `data.json` | `data` | creating, pushing to and deleting it is restricted | the release App |
 
 `data` holds the pipeline's notes (`README.md` › The notes): which three images went green
 together, and which three a version belongs to. Only the scripts write there.
