@@ -75,7 +75,8 @@ jobs:
             seb-screen-proctoring-server
           permission-contents: write
           permission-workflows: write
-          permission-actions: read # which workflows the git tags would start (release.sh)
+          # No Actions permission: release.sh reads which workflows the git tags would start, and
+          # for a public repo anybody may read that.
       # Unlike elsewhere, the checkouts keep the credentials: release.sh pushes with them.
       - uses: actions/checkout@v7.0.1
         with:

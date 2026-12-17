@@ -155,8 +155,9 @@ it may not push a tag on a commit whose `.github/workflows/` differs from the ne
 every branch (GitHub: "refusing to allow a GitHub App to create or update workflow … without
 `workflows` permission").
 
-- Permissions: Contents and Workflows, read and write; Actions, read. Installed on the three
-  repos and this one.
+- Permissions: Contents and Workflows, read and write. Installed on the three repos and this
+  one. It needs no Actions permission: whether a workflow of a public repo is disabled, anybody
+  may read. If one of the three repos ever became private, it would need Actions: read.
 - Repo variable `RELEASE_APP_CLIENT_ID` (its Client ID), secret `RELEASE_APP_PRIVATE_KEY` (a
   private key), both in this repo. If the key is lost: generate a new one on the App's page,
   replace the secret, delete the old key there. Each run gets a token that ends with the job.

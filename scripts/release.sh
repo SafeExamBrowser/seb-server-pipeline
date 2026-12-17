@@ -36,7 +36,8 @@
 #                     the real ones stay untouched; its versions continue from the real ones.
 #   REPOS             where the three repos are checked out (default: repos), as repos/<repo>
 #   APP_SLUG          the release App's name (steps.app.outputs.app-slug): the tags' author
-#   GH_TOKEN          the release App's token: reads the three repos' workflows (actions: read)
+#   GH_TOKEN          the release App's token: reads the state of the three repos' workflows
+#                     (public repos: no Actions permission needed)
 # Needs docker logged in to ghcr (read) and to the public registry (write); the three repos
 # checked out on the line with all tags, and this repo, all with the release App's credentials.
 # The workflow's own token only reaches this repo, and may not push a tag on a commit whose
