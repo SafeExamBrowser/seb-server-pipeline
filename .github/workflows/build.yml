@@ -1,0 +1,106 @@
+# The shared build. Called by image.yml in seb-server-gui, seb-server and
+# seb-screen-proctoring-server on every push to development or a release line (dev-x.y): builds
+# one image from the calling repo's Dockerfile and pushes it, privately, to ghcr under the branch
+# name: ghcr.io/safeexambrowser/seb-server:development, …:dev-3.0. This is the only place the
+# pipeline's images get built: the nightly e2e and the release buttons only add names to an image
+# built here, they never rebuild. The steps are in scripts/build.sh. See README.md.
+#
+# Runs in the calling repo: github.* is the caller's, and so is the token. The calling job has to
+# grant contents: read and packages: write, and sets the concurrency group (one build per branch).
+name: Build
+
+on:
+  workflow_call:
+    inputs:
+      scan:
+        description: Run the Shai-Hulud scan first (for a repo with npm packages, so the GUI)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# The checks are called "<calling job> / <job>", e.g. "image / build".
+jobs:
+  # The scan the GUI's builds always had. It runs a script from another repo, so this job gets no
+  # write permissions and no credentials.
+  scan:
+    name: scan
+    if: inputs.scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout the app
+        uses: actions/checkout@v7.0.1
+        with:
+          path: seb
+          persist-credentials: false
+      - name: Checkout Cobenian/shai-hulud-detect
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: Cobenian/shai-hulud-detect
+          path: hulud
+          persist-credentials: false
+      - # Fails the build on exit codes 1 or 2
+        name: Security scan with Shai-Hulud Detector
+        run: |
+          chmod +x ./hulud/shai-hulud-detector.sh
+          ./hulud/shai-hulud-detector.sh ./seb
+
+  build:
+    name: build
+    needs: scan
+    # Also without the scan: a skipped job would skip this one too. Not after a failed one.
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write # push to ghcr
+    steps:
+      # Into a folder with the repo's name: build.sh makes the image's source label from it.
+      - name: Checkout the app
+        uses: actions/checkout@v7.0.1
+        with:
+          path: ${{ github.event.repository.name }}
+          persist-credentials: false
+      # The scripts, from this repo at the commit this file was called at.
+      - name: Checkout the pipeline
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: pipeline
+          persist-credentials: false
+
+      - uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Build and push
+        run: pipeline/scripts/build.sh "$APP"
+        env:
+          APP: ${{ github.event.repository.name }}
+          BRANCH: ${{ github.ref_name }}
+
+  cleanup:
+    name: cleanup
+    needs: build
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: write # delete old untagged versions
+    steps:
+      - name: Checkout the pipeline
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - run: scripts/ghcr-cleanup.sh
+        env:
+          GH_TOKEN: ${{ github.token }}

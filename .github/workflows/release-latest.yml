@@ -1,0 +1,119 @@
+# Button "Release latest": publishes the newest tested three of the release line (the GUI,
+# seb-server and sps images called dev-x.y-tested) as vX.Y-latest. Gives the three one version
+# vX.Y.Z (the one they got from an earlier release, else the next free one), publishes them under
+# it and moves only vX.Y-latest there; vX.Y-stable stays. Git tag vX.Y.Z on the three commits the
+# images were built from. Nothing is built.
+# The line is typed in, not picked with "Use workflow from". The steps are in scripts/release.sh.
+# See README.md.
+name: Release latest
+
+on:
+  workflow_dispatch:
+    inputs:
+      line:
+        description: Release line, e.g. dev-3.0 (only the current one is released)
+        type: string
+        required: true
+      dry_run:
+        description: Dry run (only show what would happen)
+        type: boolean
+        default: true
+
+# One release at a time, so two can't take the same version. New release line shares the group:
+# it changes which line is the current one.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  PUBLIC_NAMESPACE: ${{ vars.PUBLIC_NAMESPACE }}
+  LINE: ${{ inputs.line }}
+
+jobs:
+  release:
+    name: release latest
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read # the three dev-x.y-tested on ghcr
+    steps:
+      # Everything in git is done as the release App (repo variable RELEASE_APP_CLIENT_ID, secret
+      # RELEASE_APP_PRIVATE_KEY): the claim in this repo and the git tags in the three. The
+      # workflow's own token only reaches this repo, and may not push a tag on a commit whose
+      # .github/workflows/ differs from every branch tip (see README.md).
+      - uses: actions/create-github-app-token@v3.4.0
+        id: app
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: |
+            ${{ github.event.repository.name }}
+            seb-server-gui
+            seb-server
+            seb-screen-proctoring-server
+          permission-contents: write
+          permission-workflows: write
+          permission-actions: read # which workflows the git tags would start (release.sh)
+      # Unlike elsewhere, the checkouts keep the credentials: release.sh pushes with them.
+      - uses: actions/checkout@v7.0.1
+        with:
+          token: ${{ steps.app.outputs.token }}
+
+      - name: Check the line
+        run: scripts/release.sh line
+
+      - name: Checkout seb-server-gui
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/seb-server-gui
+          ref: ${{ inputs.line }}
+          path: repos/seb-server-gui
+          fetch-depth: 0 # all tags, for the next free version
+          token: ${{ steps.app.outputs.token }}
+      - name: Checkout seb-server
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/seb-server
+          ref: ${{ inputs.line }}
+          path: repos/seb-server
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+      - name: Checkout seb-screen-proctoring-server
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/seb-screen-proctoring-server
+          ref: ${{ inputs.line }}
+          path: repos/seb-screen-proctoring-server
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+
+      - name: Where to publish
+        id: target
+        run: scripts/release.sh target
+
+      # The workflow's own token: it reads the three packages because this repo is listed under
+      # each package's "Manage Actions access".
+      - uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      # The official images with the Docker Hub account the old tag builds used too, a rehearsal
+      # (repo variable PUBLIC_NAMESPACE) with its own account.
+      - uses: docker/login-action@v4.8.0
+        with:
+          registry: ${{ steps.target.outputs.registry }}
+          username: ${{ steps.target.outputs.official == 'true' && secrets.DOCKERHUB_ADMIN_USERNAME || secrets.REHEARSAL_REGISTRY_USERNAME }}
+          password: ${{ steps.target.outputs.official == 'true' && secrets.DOCKERHUB_ADMIN_TOKEN || secrets.REHEARSAL_REGISTRY_TOKEN }}
+
+      - name: Release
+        run: scripts/release.sh latest
+        env:
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          DRY_RUN: ${{ inputs.dry_run }}

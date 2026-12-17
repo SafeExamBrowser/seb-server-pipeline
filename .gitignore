@@ -1,0 +1,5 @@
+# What the workflows check out into this repo's folder on a runner
+/repos/
+/tested/
+/pipeline/
+.DS_Store

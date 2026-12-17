@@ -1,0 +1,36 @@
+# This repo's own PR check. A change here reaches all three repos and both lines at once, so
+# every PR runs the rehearsal: the scripts against a registry and git repos inside the runner
+# (rehearsal/rehearsal.sh). It can't test the workflow files themselves; actionlint at least
+# reads them.
+name: PR
+
+on:
+  pull_request:
+    # checks is a required check on main (rulesets/pipeline/main.json). Don't add paths: filters:
+    # a skipped required check stays pending and blocks the merge.
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: shellcheck
+        run: shellcheck --external-sources scripts/*.sh rehearsal/rehearsal.sh rehearsal/bin/*
+      - name: actionlint
+        run: docker run --rm --volume "$PWD:/repo" --workdir /repo rhysd/actionlint:1.7.12 -color
+      - name: The rulesets are valid JSON
+        run: jq --exit-status . rulesets/*.json rulesets/pipeline/*.json > /dev/null
+      - name: Rehearsal
+        run: rehearsal/rehearsal.sh

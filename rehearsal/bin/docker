@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# The rehearsal's wrapper around docker (rehearsal.sh puts this folder first in PATH). It passes
+# every call on to the real docker, with two exceptions:
+# - A call that names ghcr.io or docker.io is refused: the rehearsal only ever talks to its own
+#   registry on localhost.
+# - To rehearse a run that stops halfway, rehearsal.sh writes a piece of a command line to
+#   $REHEARSAL_STATE/break-docker. The next call that contains it fails, once.
+set -euo pipefail
+
+for arg in "$@"; do
+  if [[ $arg == *ghcr.io* || $arg == *docker.io* ]]; then
+    echo "rehearsal: refused 'docker $*': the rehearsal only uses the registry on localhost." >&2
+    exit 97
+  fi
+done
+
+if [[ -f $REHEARSAL_STATE/break-docker ]]; then
+  pattern=$(cat "$REHEARSAL_STATE/break-docker")
+  if [[ " $* " == *"$pattern"* ]]; then
+    rm -f "$REHEARSAL_STATE/break-docker"
+    echo "rehearsal: made 'docker $*' fail, to rehearse a run that stops here." >&2
+    exit 1
+  fi
+fi
+
+exec "$REHEARSAL_DOCKER" "$@"

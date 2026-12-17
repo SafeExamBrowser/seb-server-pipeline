@@ -1,0 +1,142 @@
+# The nightly e2e. Goes through the lines one after the other (development, then the current
+# release line): pins the three images the shared build last pushed for the line (GUI, seb-server,
+# sps), tests them, notes the result for these three and, only if green, gives exactly those
+# three the name <line>-tested (development-tested, dev-3.0-tested). Green moves all three, red
+# moves none. Nothing is rebuilt. The steps are in scripts/nightly-e2e.sh. See README.md.
+name: Nightly e2e
+
+on:
+  # Every night. Scheduled runs use this file on main.
+  schedule:
+    # 01:23 UTC. Not on the full hour: GitHub delays or drops scheduled runs at its busiest times,
+    # and that's the start of every hour (no run came at 0 1 * * *).
+    - cron: "23 1 * * *"
+  # By hand: Actions › Nightly e2e › Run workflow.
+  workflow_dispatch:
+    inputs:
+      retest:
+        description: Test three with a red result again (e.g. after a flaky failure)
+        type: boolean
+        default: false
+
+# Never two runs at once: once the e2e server is linked, it's the queue.
+concurrency:
+  group: e2e-server
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  HUSKY: 0
+
+jobs:
+  lines:
+    name: lines
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - id: list
+        run: echo "list=$(scripts/nightly-e2e.sh lines)" >> "$GITHUB_OUTPUT"
+
+  # One job per line, shown as "test (development)", "test (dev-3.0)".
+  test:
+    needs: lines
+    strategy:
+      max-parallel: 1 # one line after the other
+      fail-fast: false # a red line doesn't stop the next one
+      matrix:
+        line: ${{ fromJSON(needs.lines.outputs.list) }}
+    # Same rule as the GUI's pr.yml: release lines keep the Playwright version they were cut with,
+    # which can't install on the newest runner image. If the e2e server needs our own runner
+    # inside ETH, this is the line to change (and that runner must never take pull-request
+    # workflows).
+    runs-on: ${{ matrix.line == 'development' && 'ubuntu-latest' || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write # read the three images, move the three <line>-tested
+    env:
+      E2E_MODE: ${{ vars.E2E_MODE }}
+      LINE: ${{ matrix.line }}
+      RETEST: ${{ inputs.retest }} # empty on scheduled runs
+    steps:
+      # The notes are written as the release App (repo variable RELEASE_APP_CLIENT_ID, secret
+      # RELEASE_APP_PRIVATE_KEY): only the App may push to the branch data (rulesets/pipeline/).
+      # Without owner and repositories, the token is for this repo only.
+      - uses: actions/create-github-app-token@v3.4.0
+        id: app
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+      # The scripts, from the branch this workflow runs on. Keeps the App's credentials:
+      # nightly-e2e.sh pushes the notes with them. The tests come from the tested GUI commit.
+      - uses: actions/checkout@v7.0.1
+        with:
+          token: ${{ steps.app.outputs.token }}
+
+      # The workflow's own token: it reaches the three packages because this repo is listed under
+      # each package's "Manage Actions access" with the role Write.
+      - uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      # 1. Pin the three images by digest. 2. Skip if exactly these three already have a result.
+      - name: Pin the three images
+        id: pin
+        run: scripts/nightly-e2e.sh pin "$LINE"
+
+      # 3. Test, with the tests of the commit the GUI image was built from, so tests and app match.
+      - name: Checkout the tested GUI commit
+        if: steps.pin.outputs.test == 'true'
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/seb-server-gui
+          ref: ${{ steps.pin.outputs.gui_revision }}
+          path: tested
+          persist-credentials: false
+      - if: steps.pin.outputs.test == 'true'
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: tested/client/.nvmrc
+          cache: npm
+          cache-dependency-path: tested/client/package-lock.json
+      - name: Install
+        if: steps.pin.outputs.test == 'true'
+        working-directory: tested/client
+        run: |
+          npm ci
+          npx playwright install --with-deps --only-shell chromium
+      - name: Test
+        id: test
+        if: steps.pin.outputs.test == 'true'
+        run: scripts/nightly-e2e.sh test "$SET" tested/client
+        env:
+          SET: ${{ steps.pin.outputs.set }}
+
+      # 4. Note the result. 5. Put the three <line>-tested on the newest three that went green.
+      - if: always() && steps.pin.outputs.test == 'true'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: e2e-report-${{ matrix.line }}
+          path: tested/client/playwright-report
+          retention-days: 30
+          overwrite: true # a re-run of the job uploads it again
+      - name: Note the result and move the -tested names
+        if: always() && steps.pin.outcome == 'success'
+        run: scripts/nightly-e2e.sh report "$LINE" "$SET" "$OUTCOME"
+        env:
+          SET: ${{ steps.pin.outputs.set }}
+          # known: pin found a result for these three, so nothing was tested. Otherwise what the
+          # test step ended with; if it never ran (install failed, cancelled), nothing is noted.
+          OUTCOME: ${{ steps.pin.outputs.test == 'true' && steps.test.outcome || 'known' }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}

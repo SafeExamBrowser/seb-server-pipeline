@@ -1,0 +1,86 @@
+# Button "New release line": creates dev-x.y at the head of development in each of the three repos
+# (seb-server-gui, seb-server, seb-screen-proctoring-server), as the release App. By hand that's
+# refused (rulesets/new-release-lines.json). As soon as all three have it, the new line is the
+# current one: the nightly e2e and the release buttons leave the line before it alone. A branch
+# can't be taken back, so the default is a dry run.
+# The steps are in scripts/new-release-line.sh. See README.md.
+name: New release line
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The new line's number, e.g. 3.2 (creates dev-3.2 in all three repos)
+        type: string
+        required: true
+      dry_run:
+        description: Dry run (only show what would happen)
+        type: boolean
+        default: true
+
+# The same group as the release buttons: a release never runs while the current line changes.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  create:
+    name: new release line
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # The branches are pushed as the release App (repo variable RELEASE_APP_CLIENT_ID, secret
+      # RELEASE_APP_PRIVATE_KEY): it's the only one the ruleset lets create a dev-x.y, and a
+      # branch it creates starts the image build in each repo. One created with the workflow's
+      # own token wouldn't, and that token doesn't reach the three repos anyway.
+      - uses: actions/create-github-app-token@v3.4.0
+        id: app
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: |
+            seb-server-gui
+            seb-server
+            seb-screen-proctoring-server
+          permission-contents: write
+          permission-workflows: write
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      # Unlike elsewhere, these checkouts keep the credentials: new-release-line.sh pushes with
+      # them. With the history, to tell a line an earlier run left behind from one in use.
+      - name: Checkout seb-server-gui
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/seb-server-gui
+          ref: development
+          path: repos/seb-server-gui
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+      - name: Checkout seb-server
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/seb-server
+          ref: development
+          path: repos/seb-server
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+      - name: Checkout seb-screen-proctoring-server
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/seb-screen-proctoring-server
+          ref: development
+          path: repos/seb-screen-proctoring-server
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+
+      - name: Create the line
+        run: scripts/new-release-line.sh
+        env:
+          VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry_run }}
