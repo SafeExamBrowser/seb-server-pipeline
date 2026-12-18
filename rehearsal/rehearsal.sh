@@ -300,12 +300,16 @@ change() { # app branch
   git -C "$src" push --quiet origin "$2"
 }
 
-# The app's image.yml on a push: the shared build.
-build() { # app branch
+# The app's image.yml on a push: the shared build. With a commit: the run of that push, started
+# again later (Actions › Re-run all jobs). It checks out the commit it was started for.
+build() { # app branch [commit]
   local dir=$work/runner/build/$1
   rm -rf "$work/runner/build"
   mkdir -p "$work/runner/build"
   git clone --quiet --branch "$2" "$GIT_BASE/$1.git" "$dir"
+  if [[ -n ${3:-} ]]; then
+    git -C "$dir" checkout --quiet "$3"
+  fi
   GITHUB_REPOSITORY=rehearsal/$1 BRANCH=$2 step "$scripts/build.sh" "$dir"
 }
 
@@ -435,6 +439,19 @@ case $kind in
   application/vnd.oci.image.manifest.v1+json | application/vnd.docker.distribution.manifest.v2+json) kind="$kind: plain" ;;
 esac
 is "the image is a plain one, not an index" "${kind##*: }" "plain"
+
+# Only the newest commit of a branch gets the branch's name.
+older=$(tip "$gui" development)
+change "$gui" development
+build "$gui" development
+newest=$(ghcr "$gui" development)
+build "$gui" development "$older"
+says "the run of an older commit, started again, builds nothing" "Not built"
+is "… and development stays on the newest build" "$(ghcr "$gui" development)" "$newest"
+build "$gui" development
+worked "the run of the newest commit can be started again"
+is "… and development is still the newest commit" \
+  "$(label "$(internal_image "$gui"):development" org.opencontainers.image.revision)" "$(tip "$gui" development)"
 
 # -------------------------------------------------------------------------------------
 title "2. A green night moves all three, a red one none"

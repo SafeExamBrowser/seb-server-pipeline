@@ -66,6 +66,10 @@ Every image built by `build.yml` records the commit it was built from in the lab
 their version (the build argument `VERSION` of their `Dockerfile`), so a released server reports
 e.g. `dev-3.0-1a2b3c4`. The release version isn't written into an image: releasing only copies.
 
+`build.yml` only builds the newest commit of a branch. A run of an older commit that's started
+again (Actions › Re-run all jobs) builds nothing and says so, so a branch's name never goes back
+to an older build. The run of the newest commit can be started again.
+
 **The line.** The pipeline has two lines: `development` and the current release line, the newest
 `dev-x.y` that all three repos have. As soon as a newer one exists in all three, the line before
 it isn't tested or released any more.
@@ -279,7 +283,8 @@ rehearsal/rehearsal.sh --keep   # leaves the registry and the repos in place to 
 
 It runs the scripts above against a registry on localhost (in place of ghcr and Docker Hub) and
 local git repos (in place of the three repos and this one), and checks after every step where
-the names, tags and notes are: three builds; a green night moves all three and a red one none;
+the names, tags and notes are: three builds, and an older one that's started again; a green
+night moves all three and a red one none;
 Release latest gives one version; Release stable reuses it; three newer ones get the next
 number; runs that stop halfway (the nightly, the git tags, the images, a new line) and are run
 again; versions that are taken; New release line; dev images; and the rehearsal mode. It ends

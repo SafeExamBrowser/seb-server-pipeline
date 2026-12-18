@@ -3,7 +3,8 @@
 # one image from the calling repo's Dockerfile and pushes it, privately, to ghcr under the branch
 # name: ghcr.io/safeexambrowser/seb-server:development, …:dev-3.0. This is the only place the
 # pipeline's images get built: the nightly e2e and the release buttons only add names to an image
-# built here, they never rebuild. The steps are in scripts/build.sh. See README.md.
+# built here, they never rebuild. Only the newest commit of a branch is built: a run of an older
+# commit that's started again builds nothing. The steps are in scripts/build.sh. See README.md.
 #
 # Runs in the calling repo: github.* is the caller's, and so is the token. The calling job has to
 # grant contents: read and packages: write, and sets the concurrency group (one build per branch).
