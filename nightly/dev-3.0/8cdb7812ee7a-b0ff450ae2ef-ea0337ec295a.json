@@ -1,0 +1,21 @@
+{
+  "line": "dev-3.0",
+  "result": "green",
+  "suite": "Mocked suite against the GUI image",
+  "images": {
+    "seb-server-gui": {
+      "digest": "sha256:8cdb7812ee7a7c8ce983f229e6e5d90c56aa40a91cdd50362b4171d4bdf321ae",
+      "revision": "0071172bfcdf2536f8d11df67776abfb5b5e6729"
+    },
+    "seb-server": {
+      "digest": "sha256:b0ff450ae2efdb195da02a4d68905538dfa5070513e30c5d866f26912e624da6",
+      "revision": "613015267371af182dd3da2105af8a876243c0be"
+    },
+    "seb-screen-proctoring-server": {
+      "digest": "sha256:ea0337ec295a1ae79f000c572d79089ae378d174bbb792db6bbbea6ba522c53f",
+      "revision": "5506a02e8b15bfb66ee823049cc30082e968b906"
+    }
+  },
+  "run": "https://github.com/SafeExamBrowser/seb-server-pipeline/actions/runs/50780172159",
+  "at": "2026-12-21T10:37:08Z"
+}
