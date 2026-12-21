@@ -8,8 +8,10 @@ add names to the images; they're never rebuilt, so what was tested is byte for b
 released. The one exception is **Release dev images**: it builds branches for a test server
 outside the pipeline, and nothing in the pipeline ever uses those images.
 
-**State:** built and rehearsed without GitHub (`rehearsal/rehearsal.sh`). The workflows haven't
-run on GitHub yet. Rows marked **placeholder** wait for the e2e server.
+**State:** live since 21 Dec 2026. The three repos build with it, the nightly tests, and the
+buttons publish to `docker.io/sebadmin`. All of it has run on GitHub, the release buttons against
+a rehearsal account so far; New release line hasn't run yet. Rows marked **placeholder** wait for
+the e2e server.
 
 ## What's where
 
@@ -193,19 +195,38 @@ private Docker Hub account:
 
 To go live: delete the variable and the two secrets, delete the rehearsal's git tags in the three
 repos (`git push origin --delete $(git ls-remote --tags --refs origin 'refs/tags/rehearsal/*' |
-cut -f2)`), and revoke the token on the rehearsal account. The claims under `rehearsal/` don't
-count without the variable.
+cut -f2)`), and revoke the token on the rehearsal account. Only the release App may delete a tag
+(ruleset `tags`): disable that ruleset for the minute the deletion takes. The claims under
+`rehearsal/` don't count without the variable.
 
 ### The old tag builds
 
-The servers' old workflows (`buildReporting.yml` in seb-server, `build.yml` in sps) rebuild from
-source on every tag push and push over the official image under the tag's name. A tag pushed by
-the release App would start them. So the buttons refuse to tag a commit that has a workflow which
-listens to tag pushes and isn't disabled (Actions › the workflow › ⋯ › Disable workflow).
+The old way was tag-driven in all three repos: a git tag rebuilt the image from the tagged commit
+and pushed it to Docker Hub under the tag's name. Those workflows are deleted: the GUI's on
+2 Dec 2026, `buildReporting.yml` in seb-server and `build.yml` in sps on 21 Dec 2026 (on
+`development` and `dev-3.0`, with the `docker/Dockerfile` they built from).
 
-Disable first, delete the file later: once the file is gone from the default branch, GitHub
-forgets the workflow and it can't be disabled any more, while older commits still have the file.
-Never enable them again, and never switch the tag ruleset off for more than a quick fix by hand.
+Commits from before that still have the files, and so do the archive branches and older lines.
+A tag on such a commit would start them. Two things keep them from running:
+
+- **Nobody can push a tag by hand** (ruleset `tags`); only the release App can.
+- **The buttons refuse** to tag a commit that has a workflow which listens to tag pushes and
+  isn't disabled. GitHub calls the deleted ones "deleted" (or forgets them) and won't disable
+  them any more, so a commit from before the removal can't be released. The buttons only ever tag
+  `dev-x.y-tested`, which moves forward.
+
+Disabling the servers' two right before deleting their files didn't keep them disabled: GitHub
+reported both as deleted afterwards. Only the GUI's `docker-build-push.yml` (its tag build before
+20 Nov 2026) is still disabled. Never enable it again, and never switch the tag ruleset off for
+more than a quick fix by hand.
+
+Still to do, by hand:
+
+1. Tell whoever maintains `seb-server-setup`: it references the Docker Hub names `demo` and
+   `sprint-testing`, which nothing updates by itself any more. Release dev images can, with that
+   name.
+2. `sebadmin/seb-server-gui-auto-testing` on Docker Hub isn't built any more (last in May 2026):
+   delete it once nobody pulls it.
 
 ## Dev images
 
